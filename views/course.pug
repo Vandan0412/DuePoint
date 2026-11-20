@@ -1,0 +1,147 @@
+//- views/course.pug — one course on its own page (opened from a card on /courses)
+extends layout
+include mixins/formField
+include mixins/events
+
+block content
+  - const itemOptions = { returnTo, today, soonDate, showCourse: false, showDue: true }
+  - const valueOf = (number) => (number != null ? String(number) : '')
+
+  .course-topbar
+    a.back-link(href="/courses") ← All courses
+    form(
+      action=`${course.url}/delete`
+      method="post"
+      data-confirm=`Delete ${course.code}? This removes all ${course.tasks.length + course.classCount} of its events (classes, tasks and grades). This can not be undone.`
+    )
+      button.btn.btn-outline.btn-small.btn-danger(type="submit") 🗑 Delete course
+
+  header.course-hero(class=courseColor(course.code))
+    div
+      if course.name
+        p.course-hero-code #{course.code}
+        h1 #{course.name}
+      else
+        h1 #{course.code}
+      p
+        | #{course.tasks.length} #{plural(course.tasks.length, 'task')}
+        | · #{course.classCount} #{plural(course.classCount, 'class', 'classes')}
+        if course.overdue.length
+          |  · #[strong #{course.overdue.length} overdue]
+    .course-hero-stats
+      if course.grade
+        .course-hero-grade(aria-label=`Grade so far: ${course.grade.earned} out of 100`)
+          strong #{course.grade.earned}
+          span out of 100
+      .course-hero-progress(aria-label=`${course.progress}% of tasks completed`)
+        strong #{course.progress}%
+        .progress(aria-hidden="true")
+          span(style=`width: ${course.progress}%`)
+        span #{course.done.length} of #{course.tasks.length} tasks done
+
+  .course-layout
+    .stack
+      section.panel(aria-label=`${course.code} calendar`)
+        //- Drawn and made interactive by miniCalendar.js
+        .mini-cal(class=courseColor(course.code) data-events=JSON.stringify(course.calendarEvents) data-today=today data-course=course.code)
+          noscript
+            p.muted Turn on JavaScript to see this course's calendar.
+
+      if course.upcomingClasses.length
+        section.panel(aria-labelledby="classes-heading")
+          h2#classes-heading Next classes
+          ol.timeline
+            each event in course.upcomingClasses
+              li(class=courseColor(event))
+                span.timeline-time
+                  | #{formatDisplayDate(event.date)}
+                  if event.time
+                    br
+                    | #{timeRange(event)}
+                div
+                  button.link-button.js-open-event(type="button" data-event-id=event._id.toString()) #{event.title}
+                  if event.location
+                    p.meta 📍 #{event.location}
+
+    .stack
+      //- ===== Tasks =====
+      section.panel(aria-labelledby="tasks-heading")
+        .section-head
+          h2#tasks-heading Tasks
+          a.btn.btn-outline.btn-small(href=`/calendar?q=${encodeURIComponent(course.code)}&when=all`) Open in calendar
+
+        if course.overdue.length
+          h3.subhead.text-danger Overdue
+          ul.task-list
+            each event in course.overdue
+              li
+                +taskItem(event, itemOptions)
+
+        h3.subhead Upcoming
+        if course.upcoming.length === 0
+          p.empty-state Nothing due for #{course.code}. 🎉
+        else
+          ul.task-list
+            each event in course.upcoming
+              li
+                +taskItem(event, itemOptions)
+
+        if course.done.length
+          details.done-details
+            summary Completed (#{course.done.length})
+            ul.task-list
+              each event in course.done
+                li
+                  +taskItem(event, itemOptions)
+
+      //- ===== Grades =====
+      section.panel(aria-labelledby="grades-heading")
+        .section-head
+          h2#grades-heading Grades
+          if course.grade
+            p.grade-summary
+              strong #{course.grade.earned} / 100
+              span.muted  · #{course.grade.weightGraded}% of the course graded
+        p.muted.panel-intro
+          | For each task, enter the weight you achieved out of what the task is worth,
+          | e.g. #[strong 8 / 10] for an assignment worth 10%. The course total is out of 100.
+          | Leave both boxes empty to clear a grade.
+
+        if course.tasks.length === 0
+          p.empty-state No tasks to grade yet.
+        else
+          ul.grade-list
+            each event in course.tasks
+              - const id = event._id.toString()
+              li.grade-row
+                .grade-info
+                  span.tag(class=[courseColor(event), eventTone(event)]) #{event.type}
+                  strong #{event.title}
+                  span.muted.small #{formatDisplayDate(event.date)}
+                form.grade-form(action=`/events/${id}/grade` method="post" novalidate data-validate)
+                  input(type="hidden" name="returnTo" value=returnTo)
+                  fieldset.weight-achieved
+                    legend Weight achieved
+                    .form-field
+                      label.visually-hidden(for=`achieved-${id}`) Weight achieved for #{event.title}
+                      input(id=`achieved-${id}` name="gradeAchieved" value=valueOf(event.gradeAchieved) inputmode="decimal" autocomplete="off" data-label="Achieved" data-rules="number|notAbove:gradeWeight")
+                    span.slash(aria-hidden="true") /
+                    .form-field
+                      label.visually-hidden(for=`weight-${id}`) Weight of #{event.title} (% of the course)
+                      input(id=`weight-${id}` name="gradeWeight" value=valueOf(event.gradeWeight) inputmode="decimal" autocomplete="off" data-label="Weight" data-rules="number|maxValue:100")
+                  button.btn.btn-outline.btn-small(type="submit" aria-label=`Save grade for "${event.title}"`) Save
+                if isGraded(event)
+                  span.grade-result
+                    strong #{event.gradeAchieved} / #{event.gradeWeight}
+                    span #{Math.round(gradePercent(event))}%
+                else
+                  span.grade-result.is-empty Not graded
+
+  include partials/eventDialog
+
+block scripts
+  script(type="module" src="/js/validation.js")
+  script(type="module" src="/js/eventModal.js")
+  script(type="module" src="/js/taskToggle.js")
+  script(type="module" src="/js/miniCalendar.js")
+  script(type="module" src="/js/confirmDelete.js")

@@ -1,0 +1,28 @@
+//- views/partials/eventDialog.pug
+//- Shared edit dialog (filled in by eventModal.js using the JSON API).
+//- Needs: returnTo, eventTypes, and the formField mixin included by the page.
+dialog#event-dialog.event-dialog(aria-labelledby="dialog-heading")
+  form#edit-event-form(method="post" novalidate data-validate)
+    .dialog-head
+      h2#dialog-heading Edit event
+      button.btn.btn-icon.js-close-dialog(type="button" aria-label="Close") ✕
+    p#dialog-meta.muted
+    input(type="hidden" name="returnTo" value=returnTo)
+    +formField('title', 'Title', { id: 'edit-title', rules: 'required|max:120' })
+    .form-row
+      +formField('courseCode', 'Course code', { id: 'edit-courseCode', rules: 'max:20', optional: true })
+      .form-field
+        label(for="edit-type") Type
+        select#edit-type(name="type")
+          each eventType in eventTypes
+            option(value=eventType) #{eventType}
+    .form-row
+      +formField('date', 'Date', { id: 'edit-date', type: 'date', rules: 'required|date' })
+      +formField('time', 'Time', { id: 'edit-time', type: 'time', rules: 'time', optional: true })
+    +formField('location', 'Location', { id: 'edit-location', rules: 'max:120', optional: true })
+    .form-field
+      label(for="edit-description") Notes #[span.optional (optional)]
+      textarea#edit-description(name="description" rows="3" data-rules="max:1000" data-label="Notes")
+    .dialog-actions
+      button.btn.btn-outline.js-close-dialog(type="button") Cancel
+      button.btn.btn-primary(type="submit") Save changes

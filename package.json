@@ -1,0 +1,21 @@
+{
+  "name": "duepoint",
+  "version": "1.0.0",
+  "description": "CST8326 Assignment 2 - Student Timetable & Task Manager (Node, Express, Mongoose, Pug)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "mongoose": "^9.12.2",
+    "pug": "^3.0.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}

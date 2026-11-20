@@ -1,0 +1,20 @@
+//- views/courses.pug — grid of course cards; each card opens /courses/:code
+extends layout
+include mixins/events
+
+block content
+  header.page-head
+    div
+      h1 Courses
+      p.muted Pick a course to see its tasks, classes and its own calendar.
+
+  if courses.length === 0
+    section.panel
+      p.empty-state
+        | No courses yet. #[a(href="/calendar#ics-heading") Import your timetable]
+        | or add an event with a course code on the #[a(href="/calendar#add-heading") calendar page].
+  else
+    ul.card-grid
+      each course in courses
+        li
+          +courseCard(course, today, soonDate)

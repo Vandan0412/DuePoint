@@ -1,0 +1,50 @@
+//- views/index.pug — public landing page
+extends layout
+
+block content
+  section.hero
+    .hero-text
+      h1 Your whole semester, on one grid.
+      p.lead
+        | Import your college timetable (.rtf), add assignments, labs, quizzes and exams,
+        | and see everything on one calendar. Then export it back to Google Calendar,
+        | Apple Calendar or Outlook.
+      .hero-actions
+        a.btn.btn-primary.btn-lg(href="/register") Create a free account
+        a.btn.btn-outline.btn-lg(href="/login") I already have an account
+    .hero-preview(aria-hidden="true")
+      .preview-grid
+        each day in ['S','M','T','W','T','F','S']
+          span.preview-head #{day}
+        - for (let i = 1; i <= 21; i++)
+          span.preview-cell
+            | #{i}
+            if i === 4
+              em.pill.cc-0.tone-class Lecture
+            if i === 9
+              em.pill.cc-1.tone-task Due
+            if i === 15
+              em.pill.cc-3.tone-exam Final
+
+  section.features(aria-labelledby="features-heading")
+    h2#features-heading What you can do
+    .feature-grid
+      article.feature-card
+        h3 📥 Import your timetable
+        p Upload the .rtf timetable from your college portal. Repeating weekly classes are expanded automatically.
+      article.feature-card
+        h3 ✅ Track every deadline
+        p Add assignments, labs, quizzes and exams. Tick them off as you finish them.
+      article.feature-card
+        h3 🔎 Search &amp; filter
+        p Find anything by title or course code, and filter by type or completion status.
+      article.feature-card
+        h3 📤 Export anywhere
+        p Download everything as .ics (Google / Apple / Outlook), .rtf (Word) or .csv (spreadsheet).
+
+  section.how-it-works(aria-labelledby="how-heading")
+    h2#how-heading How it works
+    ol.steps
+      li #[strong Sign up] with a username, email and password.
+      li #[strong Import] your class timetable or add events manually.
+      li #[strong Stay on top] of deadlines with the calendar and task list.

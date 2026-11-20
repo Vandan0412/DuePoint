@@ -1,0 +1,45 @@
+//- views/register.pug — public sign-up form
+extends layout
+include mixins/formField
+
+block content
+  section.auth-card(aria-labelledby="register-heading")
+    h1#register-heading Create your account
+    p.muted Already registered? #[a(href="/login") Log in]
+
+    form#register-form(action="/register" method="post" novalidate data-validate)
+      +formField('username', 'Username', {
+        value: values.username, errors, autocomplete: 'username',
+        rules: 'required|username', hint: '3–30 letters, numbers or underscores.'
+      })
+      +formField('email', 'Email', {
+        value: values.email, errors, autocomplete: 'email', rules: 'required|email'
+      })
+      +formField('password', 'Password', {
+        type: 'password', errors, autocomplete: 'new-password',
+        rules: 'required|min:8', hint: 'At least 8 characters.'
+      })
+      +formField('confirmPassword', 'Confirm password', {
+        type: 'password', errors, autocomplete: 'new-password', rules: 'required|match:password'
+      })
+
+      .password-meter(aria-live="polite")
+        span.password-meter-bar
+        span.password-meter-text
+
+      fieldset.form-fieldset
+        legend Account recovery
+        p.field-hint.fieldset-hint If you forget your password, you'll answer this question to reset it.
+        +selectField('securityQuestion', 'Security question', securityQuestions, {
+          value: values.securityQuestion, errors, rules: 'required', placeholder: 'Choose a question…'
+        })
+        +formField('securityAnswer', 'Your answer', {
+          errors, autocomplete: 'off', rules: 'required|min:2|max:100',
+          hint: 'Not case-sensitive. Pick something only you know and will remember.'
+        })
+
+      button.btn.btn-primary.btn-block(type="submit") Create account
+
+block scripts
+  script(type="module" src="/js/validation.js")
+  script(type="module" src="/js/passwordStrength.js")

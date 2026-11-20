@@ -1,0 +1,82 @@
+//- views/mixins/events.pug — shared pieces for showing events
+//- (isTask, formatDisplayDate and relativeDayLabel come from app.locals)
+
+//- Small coloured label that opens the edit dialog (text label so colour is never the only cue)
+mixin eventPill(event, text)
+  button.pill.js-open-event(
+    type="button"
+    class=[courseColor(event), eventTone(event), event.completed ? 'is-done' : '']
+    data-event-id=event._id.toString()
+    title=`${event.type}: ${event.title}`
+  )
+    strong [#{event.type}]
+    |  #{text || (event.courseCode !== 'GENERAL' ? event.courseCode : event.title)}
+
+//- One row in a task list.
+//- opts: { returnTo, today, soonDate, showCourse = true, showDue = false, showDelete = false }
+mixin taskItem(event, opts)
+  - const isOverdue = isTask(event) && !event.completed && event.date < opts.today
+  article.task(class=[courseColor(event), { 'is-done': event.completed, 'is-overdue': isOverdue }])
+    form.toggle-form(action=`/events/${event._id}/toggle` method="post" data-event-id=event._id.toString())
+      input(type="hidden" name="returnTo" value=opts.returnTo)
+      button.toggle-btn(
+        type="submit"
+        aria-pressed=event.completed ? 'true' : 'false'
+        aria-label=`Mark "${event.title}" as ${event.completed ? 'not done' : 'done'}`
+      ) ✓
+    .task-body
+      h3.task-title
+        button.link-button.js-open-event(type="button" data-event-id=event._id.toString()) #{event.title}
+      p.meta
+        span.tag(class=[courseColor(event), eventTone(event)]) #{event.type}
+        if opts.showCourse !== false && event.courseCode !== 'GENERAL'
+          strong #{event.courseCode}
+        time(datetime=event.date class=isOverdue ? 'text-danger' : '')
+          | #{formatDisplayDate(event.date)}#{event.time ? ` · ${timeRange(event)}` : ''}
+        if event.location
+          span 📍 #{event.location}
+    if opts.showDue
+      span.badge(class={ 'badge-warn': !isOverdue && event.date <= opts.soonDate, 'badge-danger': isOverdue })
+        | #{relativeDayLabel(event.date, opts.today)}
+    if opts.showDelete
+      form.inline-form(action=`/events/${event._id}/delete` method="post" data-confirm=`Delete "${event.title}"?`)
+        input(type="hidden" name="returnTo" value=opts.returnTo)
+        button.btn.btn-small.btn-outline(type="submit" aria-label=`Delete "${event.title}"`) Delete
+
+//- A clickable course card (Courses page + Dashboard)
+mixin courseCard(course, today, soonDate)
+  a.course-card(href=course.url class=courseColor(course.code))
+    .course-card-head
+      h2 #{course.code}
+      if course.overdue.length
+        span.badge.badge-light #{course.overdue.length} overdue
+    .course-card-body
+      if course.name
+        p.course-card-name #{course.name}
+      if course.grade
+        p.course-card-grade
+          span Grade so far
+          strong #{course.grade.earned} / 100
+      if course.upcoming.length
+        p.next-up
+          span.next-up-label Next up
+          span.next-up-title #{course.upcoming[0].title}
+          span.badge(class=course.upcoming[0].date <= soonDate ? 'badge-warn' : '')
+            | #{relativeDayLabel(course.upcoming[0].date, today)}
+      else
+        p.next-up.muted Nothing due 🎉
+      ul.mini-stats
+        li
+          strong #{course.tasks.length}
+          span #{plural(course.tasks.length, 'task')}
+        li
+          strong #{course.classCount}
+          span #{plural(course.classCount, 'class', 'classes')}
+        li
+          strong #{course.upcoming.length + course.overdue.length}
+          span open
+    .course-card-foot
+      .progress(aria-hidden="true")
+        span(style=`width: ${course.progress}%`)
+      span.muted #{course.progress}% done
+      span.course-card-open Open →

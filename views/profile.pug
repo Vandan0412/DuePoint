@@ -1,0 +1,118 @@
+//- views/profile.pug — view and edit the logged-in user's account
+extends layout
+include mixins/formField
+
+block content
+  section.profile-hero(aria-labelledby="profile-heading")
+    span.avatar.avatar-lg(aria-hidden="true") #{user.username.charAt(0).toUpperCase()}
+    div.profile-hero-text
+      h1#profile-heading #{user.fullName || user.username}
+      p.muted
+        | @#{user.username}
+        if user.program
+          |  · #{user.program}
+        if stats.memberSince
+          |  · Member since #{stats.memberSince}
+    ul.profile-stats(aria-label="Account summary")
+      li
+        strong #{stats.courseCount}
+        span Courses
+      li
+        strong #{stats.eventCount}
+        span Events
+
+  .profile-grid
+    //- ===== Account details =====
+    section.panel(aria-labelledby="details-heading")
+      h2#details-heading Account details
+      p.muted.panel-intro Your name and program appear on your profile. Username and email are used to log in.
+      form#profile-form(action="/profile" method="post" novalidate data-validate)
+        .form-row
+          +formField('fullName', 'Full name', {
+            id: 'profile-fullName', value: detailsValues.fullName, errors: detailsErrors,
+            autocomplete: 'name', rules: 'max:60', optional: true, placeholder: 'e.g. Alex Taylor'
+          })
+          +formField('program', 'Program', {
+            id: 'profile-program', value: detailsValues.program, errors: detailsErrors,
+            rules: 'max:80', optional: true, placeholder: 'e.g. Computer Programming'
+          })
+        +formField('username', 'Username', {
+          id: 'profile-username', value: detailsValues.username, errors: detailsErrors,
+          autocomplete: 'username', rules: 'required|username', hint: '3–30 letters, numbers or underscores.'
+        })
+        +formField('email', 'Email', {
+          id: 'profile-email', value: detailsValues.email, errors: detailsErrors,
+          autocomplete: 'email', rules: 'required|email'
+        })
+        button.btn.btn-primary(type="submit") Save details
+
+    //- ===== Change password =====
+    section.panel(aria-labelledby="password-heading")
+      h2#password-heading Change password
+      p.muted.panel-intro You'll need your current password to set a new one.
+      form#password-form(action="/profile/password" method="post" novalidate data-validate)
+        +formField('currentPassword', 'Current password', {
+          id: 'pw-currentPassword', type: 'password', errors: passwordErrors,
+          autocomplete: 'current-password', rules: 'required'
+        })
+        +formField('newPassword', 'New password', {
+          id: 'newPassword', type: 'password', errors: passwordErrors,
+          autocomplete: 'new-password', rules: 'required|min:8', hint: 'At least 8 characters.'
+        })
+        +formField('confirmNewPassword', 'Confirm new password', {
+          id: 'pw-confirmNewPassword', type: 'password', errors: passwordErrors,
+          autocomplete: 'new-password', rules: 'required|match:newPassword'
+        })
+        .password-meter(aria-live="polite" data-for="newPassword")
+          span.password-meter-bar
+          span.password-meter-text
+        button.btn.btn-primary(type="submit") Change password
+
+    //- ===== Security question =====
+    section.panel(aria-labelledby="security-heading")
+      h2#security-heading Security question
+      if user.securityQuestion
+        p.muted.panel-intro
+          | Used to reset your password if you forget it. Current question:
+          | #[strong #{user.securityQuestion}]
+      else
+        .flash.flash-error(role="alert")
+          p You haven't set a security question yet, so you can't reset a forgotten password. Set one below.
+      form#security-form(action="/profile/security" method="post" novalidate data-validate)
+        +selectField('securityQuestion', 'Security question', securityQuestions, {
+          id: 'sec-securityQuestion', value: securityValues.securityQuestion, errors: securityErrors,
+          rules: 'required', placeholder: 'Choose a question…'
+        })
+        +formField('securityAnswer', 'New answer', {
+          id: 'sec-securityAnswer', errors: securityErrors, autocomplete: 'off',
+          rules: 'required|min:2|max:100', hint: 'Not case-sensitive.'
+        })
+        +formField('currentPassword', 'Current password', {
+          id: 'sec-currentPassword', type: 'password', errors: securityErrors,
+          autocomplete: 'current-password', rules: 'required'
+        })
+        button.btn.btn-primary(type="submit") Update security question
+
+    //- ===== Delete account =====
+    section.panel.danger-panel(aria-labelledby="delete-heading")
+      h2#delete-heading Delete account
+      p.panel-intro
+        | This permanently deletes your account, your courses, every event, task and grade.
+        | #[strong This can not be undone.]
+      form#delete-form(
+        action="/profile/delete"
+        method="post"
+        novalidate
+        data-validate
+        data-confirm=`Delete the account "${user.username}" and ALL of its data? This can not be undone.`
+      )
+        +formField('currentPassword', 'Enter your password to confirm', {
+          id: 'del-currentPassword', type: 'password', errors: deleteErrors,
+          autocomplete: 'current-password', rules: 'required'
+        })
+        button.btn.btn-danger(type="submit") Delete my account
+
+block scripts
+  script(type="module" src="/js/validation.js")
+  script(type="module" src="/js/passwordStrength.js")
+  script(type="module" src="/js/confirmDelete.js")

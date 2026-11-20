@@ -1,0 +1,68 @@
+//- views/layout.pug
+//- Base layout shared by every page: header + nav, main content, footer.
+//- Logged-in pages also get the app sidebar (Dashboard, Calendar, Courses, Profile).
+doctype html
+html(lang="en")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    meta(name="description" content="Student Timetable & Task Manager: import your class timetable and track deadlines.")
+    title #{title} | DuePoint
+    link(rel="stylesheet" href="/css/style.css")
+  body(class=currentUser ? 'is-app' : '')
+    a.skip-link(href="#main-content") Skip to main content
+
+    header.site-header
+      .header-inner(class=currentUser ? 'app-header-inner' : 'container')
+        a.brand(href=currentUser ? '/dashboard' : '/')
+          span.brand-mark(aria-hidden="true") ▦
+          span.brand-name DuePoint
+
+        button.nav-toggle(type="button" aria-expanded="false" aria-controls="site-nav")
+          span.nav-toggle-bar(aria-hidden="true")
+          span.visually-hidden Menu
+
+        nav#site-nav.site-nav(aria-label=currentUser ? 'Account' : 'Main navigation')
+          ul.nav-list
+            if currentUser
+              li.nav-user
+                a.user-chip(href="/profile" aria-current=currentPath === '/profile' ? 'page' : undefined)
+                  span.avatar(aria-hidden="true") #{currentUser.username.charAt(0).toUpperCase()}
+                  span Signed in as #[strong #{currentUser.username}]
+              li
+                form.inline-form(action="/logout" method="post")
+                  button.btn.btn-outline(type="submit") Log out
+            else
+              li
+                a(href="/" aria-current=currentPath === '/' ? 'page' : undefined) Home
+              li
+                a(href="/login" aria-current=currentPath === '/login' ? 'page' : undefined) Log in
+              li
+                a.btn.btn-primary(href="/register") Sign up
+
+    //- App shell: sidebar on the left (desktop) / tab bar on top (mobile)
+    div(class=currentUser ? 'app-shell' : 'page-shell')
+      if currentUser
+        aside.app-sidebar
+          nav(aria-label="Main navigation")
+            ul.side-nav
+              each item in [{ href: '/dashboard', icon: '⌂', label: 'Dashboard' }, { href: '/calendar', icon: '▦', label: 'Calendar' }, { href: '/courses', icon: '❏', label: 'Courses' }, { href: '/profile', icon: '☺', label: 'Profile' }]
+                li
+                  a.side-link(href=item.href aria-current=currentPath === item.href ? 'page' : undefined)
+                    span.side-icon(aria-hidden="true") #{item.icon}
+                    span.side-label #{item.label}
+          .side-footer
+            a.btn.btn-primary.btn-block(href="/calendar#add-heading") + Add event
+
+      main#main-content(tabindex="-1" class=currentUser ? 'app-main' : 'container')
+        if flash
+          .flash(class=`flash-${flash.type}` role=flash.type === 'error' ? 'alert' : 'status')
+            p #{flash.text}
+        block content
+
+    footer.site-footer
+      .container
+        p DuePoint &middot; CST8326 Web Programming &middot; Assignment 2
+
+    script(type="module" src="/js/navMenu.js")
+    block scripts

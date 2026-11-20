@@ -1,0 +1,9 @@
+//- views/error.pug — friendly error page (no stack traces)
+extends layout
+
+block content
+  section.error-page
+    p.error-code #{status}
+    h1 #{title}
+    p #{message}
+    a.btn.btn-primary(href=currentUser ? '/dashboard' : '/') Go back home

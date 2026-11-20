@@ -1,0 +1,26 @@
+//- views/login.pug — public login form
+extends layout
+include mixins/formField
+
+block content
+  section.auth-card(aria-labelledby="login-heading")
+    h1#login-heading Log in
+    p.muted New here? #[a(href="/register") Create an account]
+
+    if errors.form
+      .flash.flash-error(role="alert")
+        p #{errors.form}
+
+    form#login-form(action="/login" method="post" novalidate data-validate)
+      +formField('identifier', 'Username or email', {
+        value: values.identifier, errors, autocomplete: 'username', rules: 'required'
+      })
+      +formField('password', 'Password', {
+        type: 'password', errors, autocomplete: 'current-password', rules: 'required'
+      })
+      p.form-aside
+        a(href="/forgot-password") Forgot your password?
+      button.btn.btn-primary.btn-block(type="submit") Log in
+
+block scripts
+  script(type="module" src="/js/validation.js")

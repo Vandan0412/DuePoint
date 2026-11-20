@@ -1,0 +1,110 @@
+//- views/dashboard.pug — home overview: stats, this week, tasks, today, courses
+extends layout
+include mixins/formField
+include mixins/events
+
+block content
+  - const itemOptions = { returnTo, today, soonDate, showDue: true }
+
+  header.page-head
+    div
+      h1 Hi, #{currentUser.username} 👋
+      p.muted Today is #{formatDisplayDate(today)}.
+    .progress-card(aria-label=`${stats.progress}% of tasks completed`)
+      p
+        span Tasks completed
+        strong #{stats.progress}%
+      .progress(aria-hidden="true")
+        span(style=`width: ${stats.progress}%`)
+
+  ul.stat-tiles(aria-label="Summary")
+    li
+      strong #{stats.open}
+      span Open tasks
+    li
+      strong #{stats.dueThisWeek}
+      span Due in the next 7 days
+    li(class=stats.overdue ? 'is-alert' : '')
+      strong #{stats.overdue}
+      span Overdue
+    li
+      strong #{stats.courses}
+      span Courses
+
+  section.panel(aria-labelledby="week-heading")
+    .section-head
+      h2#week-heading This week
+      a.btn.btn-outline.btn-small(href="/calendar") Open calendar
+    ol.week-strip
+      each day in weekDays
+        li(class=day.isToday ? 'is-today' : '')
+          p.week-day-head
+            span #{day.label}
+            strong #{day.dayNumber}
+          if day.tasks.length
+            ul.pill-list
+              each event in day.tasks
+                li
+                  +eventPill(event)
+          else
+            p.muted.small No tasks
+          if day.classCount
+            p.muted.small.week-day-classes #{day.classCount} #{plural(day.classCount, 'class', 'classes')}
+
+  .two-columns
+    section.panel(aria-labelledby="tasks-heading")
+      .section-head
+        h2#tasks-heading Upcoming tasks
+        a(href="/calendar?status=pending") See all
+      if upcoming.length === 0
+        p.empty-state Nothing due — enjoy the free time! 🎉
+      else
+        ul.task-list
+          each event in upcoming
+            li
+              +taskItem(event, itemOptions)
+      if overdue.length
+        h3.subhead.text-danger Overdue
+        ul.task-list
+          each event in overdue
+            li
+              +taskItem(event, itemOptions)
+
+    section.panel(aria-labelledby="today-heading")
+      .section-head
+        h2#today-heading Today's schedule
+      if todayEvents.length === 0
+        p.empty-state Nothing scheduled today.
+      else
+        ol.timeline
+          each event in todayEvents
+            li(class=[courseColor(event), event.completed ? 'is-done' : ''])
+              span.timeline-time #{timeRange(event) || 'All day'}
+              div
+                button.link-button.js-open-event(type="button" data-event-id=event._id.toString()) #{event.title}
+                p.meta
+                  span.tag(class=[courseColor(event), eventTone(event)]) #{event.type}
+                  if event.courseCode !== 'GENERAL'
+                    strong #{event.courseCode}
+                  if event.location
+                    span 📍 #{event.location}
+
+  section.panel(aria-labelledby="courses-heading")
+    .section-head
+      h2#courses-heading Your courses
+      a(href="/courses") View all courses
+    if courses.length === 0
+      p.empty-state
+        | No courses yet. #[a(href="/calendar#ics-heading") Import your timetable] or add an event with a course code.
+    else
+      ul.card-grid
+        each course in courses.slice(0, 6)
+          li
+            +courseCard(course, today, soonDate)
+
+  include partials/eventDialog
+
+block scripts
+  script(type="module" src="/js/validation.js")
+  script(type="module" src="/js/eventModal.js")
+  script(type="module" src="/js/taskToggle.js")

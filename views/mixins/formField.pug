@@ -1,0 +1,51 @@
+//- views/mixins/formField.pug
+//- Reusable labelled input with a slot for server-side and client-side error messages.
+//- No HTML5 validation attributes are used — validation is done in JavaScript.
+mixin formField(name, label, options)
+  - const opts = options || {}
+  - const inputId = opts.id || name
+  - const errorText = opts.errors && opts.errors[name]
+  .form-field
+    label(for=inputId) #{label}
+      if opts.optional
+        span.optional  (optional)
+    input(
+      id=inputId
+      name=name
+      type=opts.type || 'text'
+      value=opts.value
+      autocomplete=opts.autocomplete
+      placeholder=opts.placeholder
+      data-rules=opts.rules
+      data-label=label
+      aria-invalid=errorText ? 'true' : undefined
+      aria-describedby=errorText ? `${inputId}-error` : undefined
+    )
+    if opts.hint
+      p.field-hint #{opts.hint}
+    if errorText
+      p.field-error(id=`${inputId}-error` role="alert") #{errorText}
+
+//- Labelled <select> with the same error handling as formField.
+//- choices: array of strings (value = label). An empty "placeholder" option comes first.
+mixin selectField(name, label, choices, options)
+  - const opts = options || {}
+  - const inputId = opts.id || name
+  - const errorText = opts.errors && opts.errors[name]
+  .form-field
+    label(for=inputId) #{label}
+    select(
+      id=inputId
+      name=name
+      data-rules=opts.rules
+      data-label=label
+      aria-invalid=errorText ? 'true' : undefined
+      aria-describedby=errorText ? `${inputId}-error` : undefined
+    )
+      option(value="") #{opts.placeholder || 'Choose one…'}
+      each choice in choices
+        option(value=choice selected=choice === opts.value) #{choice}
+    if opts.hint
+      p.field-hint #{opts.hint}
+    if errorText
+      p.field-error(id=`${inputId}-error` role="alert") #{errorText}

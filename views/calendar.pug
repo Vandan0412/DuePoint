@@ -1,0 +1,179 @@
+//- views/calendar.pug — month grid, filters, task list and timetable tools
+extends layout
+include mixins/formField
+include mixins/events
+
+block content
+  //- Builds a /calendar URL that keeps the current filters but changes some values
+  - function calendarUrl(changes) {
+  -   const params = new URLSearchParams();
+  -   const merged = Object.assign({ month: calendar.monthValue }, filters, changes);
+  -   Object.keys(merged).forEach((key) => {
+  -     if (merged[key] && !(key === 'when' && merged[key] === 'upcoming')) params.set(key, merged[key]);
+  -   });
+  -   const queryString = params.toString();
+  -   return queryString ? `/calendar?${queryString}` : '/calendar';
+  - }
+  - const itemOptions = { returnTo, today, showDelete: true }
+
+  header.page-head
+    div
+      h1 Calendar
+      p.muted Every class and task, month by month. Today is #{formatDisplayDate(today)}.
+    ul.stat-tiles.stat-tiles-compact(aria-label="Summary")
+      li
+        strong #{stats.totalCount}
+        span Total events
+      li
+        strong #{stats.openCount}
+        span Open tasks
+      li(class=stats.overdueCount ? 'is-alert' : '')
+        strong #{stats.overdueCount}
+        span Overdue
+
+  //- ===== Search & filter (GET form: the page reloads with results) =====
+  section.panel(aria-label="Search and filter")
+    form#filter-form.filter-form(action="/calendar" method="get" novalidate)
+      input(type="hidden" name="month" value=calendar.monthValue)
+      .form-field.filter-search
+        label(for="filter-q") Search
+        input#filter-q(type="search" name="q" value=filters.q placeholder="Title or course code…")
+      .form-field
+        label(for="filter-type") Type
+        select#filter-type.js-auto-submit(name="type")
+          option(value="") All types
+          each eventType in eventTypes
+            option(value=eventType selected=filters.type === eventType) #{eventType}
+      .form-field
+        label(for="filter-status") Status
+        select#filter-status.js-auto-submit(name="status")
+          option(value="") Any status
+          option(value="pending" selected=filters.status === 'pending') Pending
+          option(value="completed" selected=filters.status === 'completed') Completed
+      .form-field
+        label(for="filter-when") Show
+        select#filter-when.js-auto-submit(name="when")
+          option(value="upcoming" selected=filters.when === 'upcoming') Upcoming
+          option(value="past" selected=filters.when === 'past') Past
+          option(value="all" selected=filters.when === 'all') All dates
+      .filter-actions
+        button.btn.btn-primary(type="submit") Apply
+        if hasActiveFilter
+          a.btn.btn-outline(href=`/calendar?month=${calendar.monthValue}`) Clear
+
+  .calendar-layout
+    //- ===== Month calendar =====
+    section.panel(aria-labelledby="calendar-heading")
+      .calendar-toolbar
+        a.btn.btn-icon(href=calendarUrl({ month: calendar.prevMonth }) aria-label="Previous month") ‹
+        h2#calendar-heading #{calendar.label}
+        a.btn.btn-icon(href=calendarUrl({ month: calendar.nextMonth }) aria-label="Next month") ›
+        a.btn.btn-outline.btn-small(href=calendarUrl({ month: today.slice(0, 7) })) Today
+
+      //- Desktop: 7-column month grid
+      table.calendar-grid
+        caption.visually-hidden Calendar for #{calendar.label}
+        thead
+          tr
+            each dayName in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+              th(scope="col") #{dayName}
+        tbody
+          each week in calendar.weeks
+            tr
+              each day in week
+                td(class={ 'is-other-month': !day.inMonth, 'is-today': day.isToday })
+                  span.day-number(aria-label=day.isToday ? `Today, ${day.dayNumber}` : undefined) #{day.dayNumber}
+                  if day.events.length
+                    ul.pill-list
+                      each event in day.events.slice(0, 3)
+                        li
+                          +eventPill(event, `${event.time ? `${event.time} ` : ''}${event.courseCode !== 'GENERAL' ? event.courseCode : event.title}`)
+                      if day.events.length > 3
+                        li.muted.small +#{day.events.length - 3} more
+
+      //- Mobile: stacked agenda for the same month
+      .agenda
+        - const busyDays = calendar.weeks.flat().filter((day) => day.inMonth && day.events.length)
+        if busyDays.length === 0
+          p.empty-state No events in #{calendar.label}.
+        else
+          ol.agenda-list
+            each day in busyDays
+              li(class=day.isToday ? 'is-today' : '')
+                h3 #{formatDisplayDate(day.date)}#{day.isToday ? ' · Today' : ''}
+                ul.pill-list
+                  each event in day.events
+                    li
+                      +eventPill(event, `${event.time ? `${event.time} ` : ''}${event.title}`)
+
+    //- ===== Side: add event + timetable tools =====
+    .stack
+      section.panel(aria-labelledby="add-heading")
+        h2#add-heading Add an event
+        form#add-event-form(action="/events" method="post" novalidate data-validate)
+          input(type="hidden" name="returnTo" value=returnTo)
+          +formField('title', 'Title', { id: 'add-title', rules: 'required|max:120', placeholder: 'e.g. Assignment 2 due' })
+          .form-row
+            +formField('courseCode', 'Course code', { id: 'add-courseCode', rules: 'max:20', placeholder: 'CST8326', optional: true })
+            .form-field
+              label(for="add-type") Type
+              select#add-type(name="type")
+                each taskType in taskTypes
+                  option(value=taskType selected=taskType === 'Assignment') #{taskType}
+          .form-row
+            +formField('date', 'Date', { id: 'add-date', type: 'date', value: today, rules: 'required|date' })
+            +formField('time', 'Time', { id: 'add-time', type: 'time', rules: 'time', optional: true })
+          +formField('location', 'Location', { id: 'add-location', rules: 'max:120', optional: true })
+          .form-field
+            label(for="add-description") Notes #[span.optional (optional)]
+            textarea#add-description(name="description" rows="2" data-rules="max:1000" data-label="Notes")
+          button.btn.btn-primary.btn-block(type="submit") Add event
+
+      section.panel(aria-labelledby="ics-heading")
+        h2#ics-heading Timetable
+        form#ics-form(novalidate)
+          .form-field
+            label.file-drop(for="ics-file")
+              span.file-drop-text Choose your timetable .rtf file…
+              input#ics-file.visually-hidden(type="file" name="timetableFile" accept=".rtf,application/rtf,text/rtf")
+          p#ics-status.ics-status(role="status" aria-live="polite")
+          button#ics-submit.btn.btn-primary.btn-block(type="submit") Import timetable
+        form#export-form.export-form(action="/ics/export" method="get")
+          .form-field
+            label(for="export-format") Export all events as
+            select#export-format(name="format")
+              option(value="ics") .ics — Google / Apple / Outlook calendar
+              option(value="rtf") .rtf — printable document (Word, WordPad)
+              option(value="csv") .csv — spreadsheet / calendar import
+          button.btn.btn-outline.btn-block(type="submit") Download export
+        form.center-form(action="/ics/clear" method="post" data-confirm="Remove ALL imported timetable events? Your manual tasks will stay.")
+          button.btn.btn-link.text-danger(type="submit") Remove imported events
+
+  //- ===== Event list =====
+  section.panel(aria-labelledby="list-heading")
+    .section-head
+      h2#list-heading
+        | #{filters.when === 'past' ? 'Past events' : filters.when === 'all' ? 'All events' : 'Upcoming events'}
+      p.muted #{events.length} #{plural(events.length, 'result')}#{filters.q ? ` for “${filters.q}”` : ''}
+
+    if events.length === 0
+      p.empty-state
+        if hasActiveFilter
+          | Nothing matches your filters. #[a(href=`/calendar?month=${calendar.monthValue}`) Clear filters]
+        else
+          | No upcoming events yet — add one above or import your timetable.
+    else
+      ul.task-list
+        each event in events
+          li
+            +taskItem(event, itemOptions)
+
+  include partials/eventDialog
+
+block scripts
+  script(type="module" src="/js/validation.js")
+  script(type="module" src="/js/filters.js")
+  script(type="module" src="/js/eventModal.js")
+  script(type="module" src="/js/taskToggle.js")
+  script(type="module" src="/js/confirmDelete.js")
+  script(type="module" src="/js/icsImport.js")
